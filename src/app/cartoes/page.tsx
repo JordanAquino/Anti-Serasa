@@ -3,8 +3,11 @@ import { PageHeader, Progress } from "@/components/ui";
 import { all, type AccountRow, type CardRow } from "@/lib/db";
 import { addMonths, currentMonth, labelMonth } from "@/lib/dates";
 import { fmt } from "@/lib/money";
+import { isAuthenticated } from "@/lib/auth";
 
-export default function Cartoes() {
+export default async function Cartoes() {
+  // o Next renderiza a página junto com o layout: sem sessão, não lê nenhum dado
+  if (!(await isAuthenticated())) return null;
   const accounts = all<AccountRow>("SELECT * FROM account ORDER BY name");
   const cards = all<CardRow>("SELECT * FROM card ORDER BY name");
   const month = currentMonth();

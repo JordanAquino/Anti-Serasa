@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { lockAction } from "@/app/auth-actions";
 
 const LINKS = [
   { href: "/", label: "Painel", icon: "◎" },
@@ -11,6 +12,7 @@ const LINKS = [
   { href: "/projecao", label: "Projeção e metas", icon: "↗" },
   { href: "/terceiros", label: "Quem me deve", icon: "⇄" },
   { href: "/assistente", label: "Assistente", icon: "✦" },
+  { href: "/seguranca", label: "Segurança", icon: "⚿" },
 ];
 
 export function Sidebar() {
@@ -36,7 +38,10 @@ export function Sidebar() {
           );
         })}
       </nav>
-      <div className="mt-auto px-3 text-[11px] leading-snug text-slate-400">Dados guardados só no seu computador (data/financas.db).</div>
+      <form action={lockAction} className="mt-auto px-3">
+        <button className="btn w-full">Bloquear</button>
+        <p className="mt-2 text-[11px] leading-snug text-slate-400">Dados cifrados com a sua senha.</p>
+      </form>
     </aside>
   );
 }
@@ -50,6 +55,9 @@ export function MobileNav() {
           {l.label}
         </Link>
       ))}
+      <form action={lockAction}>
+        <button className="whitespace-nowrap rounded-lg px-3 py-1.5 text-sm text-slate-600">Bloquear</button>
+      </form>
     </nav>
   );
 }

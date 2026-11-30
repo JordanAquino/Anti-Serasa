@@ -3,11 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -H 127.0.0.1",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -H 127.0.0.1",
     "lint": "eslint",
-    "demo": "tsx scripts/demo.ts",
+    "demo": "tsx scripts/demo.mts",
     "test": "vitest run"
   },
   "dependencies": {
@@ -32,6 +32,6 @@
     "vitest": "^3.2.7"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": ">=26"
   }
 }

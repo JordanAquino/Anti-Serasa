@@ -6,8 +6,11 @@ import { get } from "@/lib/db";
 import { totalReceivable } from "@/lib/receivables";
 import { CategoryChart, HistoryChart } from "@/components/charts";
 import { Empty, MonthNav, PageHeader, Progress, SeverityBadge, Stat } from "@/components/ui";
+import { isAuthenticated } from "@/lib/auth";
 
 export default async function Painel({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
+  // o Next renderiza a página junto com o layout: sem sessão, não lê nenhum dado
+  if (!(await isAuthenticated())) return null;
   const { mes } = await searchParams;
   const month = mes && /^\d{4}-\d{2}$/.test(mes) ? mes : currentMonth();
   const hasData = get<{ n: number }>("SELECT COUNT(*) AS n FROM tx")!.n > 0;

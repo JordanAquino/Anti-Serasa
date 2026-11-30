@@ -2,16 +2,16 @@
 
 Assistente financeiro pessoal: gastos, recebimentos, parcelas, cartões, quanto posso gastar, limites por categoria, sugestões de cortes, projeção, metas e controle do que outras pessoas gastaram no seu cartão.
 
-Tudo roda local, sem custo de API. Seus dados ficam só em `data/financas.db`.
+Tudo roda local, sem custo de API. Seus dados ficam num **cofre cifrado com a sua senha** (`financas.vault`), que pode ser sincronizado entre vários PCs.
 
 ## Como rodar
 
-Requer **Node 22.13 ou mais novo** (usa o SQLite que já vem no Node, nada para compilar).
+Requer **Node 26 ou mais novo** (usa o SQLite que já vem no Node, nada para compilar).
 
 ```bash
 npm install
-npm run demo   # opcional: carrega 4 meses de dados fictícios
-npm run dev    # http://localhost:3000
+npm run demo   # opcional: cria um cofre com 4 meses de dados fictícios (pede a senha)
+npm run dev    # http://127.0.0.1:3000
 npm test       # testes automatizados
 ```
 
@@ -21,7 +21,9 @@ No PowerShell, se aparecer "a execução de scripts foi desabilitada", use `npm.
 Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 ```
 
-**Para começar com seus dados reais:** apague `data/financas.db` (se rodou o demo) e importe seus extratos e faturas.
+Na primeira vez o app pede para criar a senha do cofre. Se existir o banco antigo sem criptografia (`data/financas.db`), ele é cifrado no cofre e o arquivo aberto é apagado.
+
+**Para começar do zero:** com o app fechado, apague o arquivo `.vault` (perde tudo o que estava nele).
 
 ## Páginas
 
@@ -35,6 +37,7 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 | Projeção | Próximos 12 meses e metas |
 | Quem me deve | Saldo por pessoa, compras por fatura e mensagem de cobrança |
 | Assistente | Perguntas sobre suas finanças |
+| Segurança | Local do cofre, troca de senha e instruções para outros PCs |
 
 ## Importação
 
@@ -93,6 +96,19 @@ scripts/demo.ts   dados fictícios
 tests/            testes (vitest)
 ```
 
-## Privacidade
+## Segurança
 
-`data/*.db` está no `.gitignore`: dá para subir o código para o GitHub sem expor suas finanças. Nunca use `git add` em `data/financas.db`.
+- **Cofre cifrado:** o banco só existe aberto na memória. No disco fica o arquivo `.vault`, cifrado com AES-256-GCM. A chave vem da sua senha via scrypt (~0,5 s por tentativa, caro para força bruta). Sem a senha o arquivo é ilegível. **Não há como recuperar a senha.**
+- **Salvamento:** alterações são gravadas cifradas a cada 3 s e ao bloquear ou fechar.
+- **Bloqueio:** botão "Bloquear" na barra lateral e bloqueio automático após 30 min sem uso (`AUTO_LOCK_MINUTES`).
+- **Sessão:** cookie `httpOnly` + `SameSite=Strict` que expira ao fechar o navegador. Todas as páginas e ações conferem a sessão. Depois de 5 senhas erradas seguidas, a espera cresce a cada tentativa.
+- **Rede:** o app escuta só em `127.0.0.1` (outros PCs da rede não acessam) e recusa requisições com outro `Host` (proteção contra DNS rebinding). Cabeçalhos impedem abrir o app dentro de outro site.
+- **GitHub:** `*.vault` e `data/*.db` estão no `.gitignore`. O repositório pode ser público: só o código sobe.
+
+### Usar o mesmo banco em vários PCs
+
+1. Feche o app e mova `data/financas.vault` para uma pasta sincronizada **pessoal** (OneDrive, Google Drive, Dropbox).
+2. Na pasta do projeto, crie `.env.local` (veja `.env.example`) com `VAULT_PATH="C:\Users\voce\OneDrive\Anti-Serasa\financas.vault"`.
+3. Em cada PC: `git clone`, `npm install`, o mesmo `.env.local` e `npm run dev`.
+4. Use um PC por vez e clique em **Bloquear** antes de trocar. Enquanto um PC está com o cofre aberto, ele grava uma trava (`.vault.lock`) e os outros avisam. Se um PC travou, marque "Abrir mesmo assim".
+5. Se mesmo assim dois PCs gravarem ao mesmo tempo, o segundo não sobrescreve: salva num arquivo `.conflito-<PC>-<data>.vault` e mostra um aviso.

@@ -2,8 +2,11 @@ import { deleteBatchAction } from "@/app/actions";
 import { ImportWizard } from "@/components/ImportWizard";
 import { PageHeader } from "@/components/ui";
 import { all, type AccountRow, type BatchRow, type CardRow, type CategoryRow, type PersonRow } from "@/lib/db";
+import { isAuthenticated } from "@/lib/auth";
 
-export default function Importar() {
+export default async function Importar() {
+  // o Next renderiza a página junto com o layout: sem sessão, não lê nenhum dado
+  if (!(await isAuthenticated())) return null;
   const accounts = all<AccountRow>("SELECT * FROM account ORDER BY name");
   const cards = all<CardRow>("SELECT * FROM card ORDER BY name");
   const categories = all<CategoryRow>("SELECT * FROM category WHERE kind != 'TRANSFERENCIA' ORDER BY name");

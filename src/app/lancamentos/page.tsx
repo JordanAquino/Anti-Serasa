@@ -5,10 +5,13 @@ import { all, type AccountRow, type CardRow, type CategoryRow, type PersonRow, t
 import { currentMonth, fmtDate, today } from "@/lib/dates";
 import { fmt } from "@/lib/money";
 import { normalize } from "@/lib/text";
+import { isAuthenticated } from "@/lib/auth";
 
 type Search = { mes?: string; q?: string; cat?: string; origem?: string; tipo?: string; pessoa?: string };
 
 export default async function Lancamentos({ searchParams }: { searchParams: Promise<Search> }) {
+  // o Next renderiza a página junto com o layout: sem sessão, não lê nenhum dado
+  if (!(await isAuthenticated())) return null;
   const sp = await searchParams;
   const month = sp.mes && /^\d{4}-\d{2}$/.test(sp.mes) ? sp.mes : currentMonth();
   const categories = all<CategoryRow>("SELECT * FROM category ORDER BY name");

@@ -34,10 +34,12 @@ yarn-error.log*
 .env*
 !.env.example
 
-# banco local (seus dados financeiros)
+# banco local e cofre cifrado (seus dados financeiros) — nunca versionar
 data/*.db
 data/*.db-shm
 data/*.db-wal
+*.vault
+*.vault.*
 
 # vercel
 .vercel

@@ -6,8 +6,11 @@ import { all } from "@/lib/db";
 import { currentMonth, fmtDate, labelMonth, today } from "@/lib/dates";
 import { fmt } from "@/lib/money";
 import { chargeMessage, personBalances } from "@/lib/receivables";
+import { isAuthenticated } from "@/lib/auth";
 
-export default function Terceiros() {
+export default async function Terceiros() {
+  // o Next renderiza a página junto com o layout: sem sessão, não lê nenhum dado
+  if (!(await isAuthenticated())) return null;
   const month = currentMonth();
   const people = personBalances(month);
   const since = new Date(today().getTime() - 90 * 86400000).toISOString();

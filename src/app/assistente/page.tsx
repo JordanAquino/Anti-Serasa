@@ -3,8 +3,11 @@ import { AssistantChat, CopyReport } from "@/components/Assistant";
 import { Empty, PageHeader, SeverityBadge } from "@/components/ui";
 import { getSettings, getSnapshot } from "@/lib/data";
 import { fmt } from "@/lib/money";
+import { isAuthenticated } from "@/lib/auth";
 
-export default function Assistente() {
+export default async function Assistente() {
+  // o Next renderiza a página junto com o layout: sem sessão, não lê nenhum dado
+  if (!(await isAuthenticated())) return null;
   const s = getSnapshot();
   const settings = getSettings();
   const totalSavings = s.suggestions.reduce((a, x) => a + Math.max(0, x.monthlySavingsCents), 0);

@@ -3,8 +3,11 @@ import { CumulativeChart, ProjectionChart } from "@/components/charts";
 import { PageHeader, Progress, Stat } from "@/components/ui";
 import { getSnapshot } from "@/lib/data";
 import { fmt, fmtAbs } from "@/lib/money";
+import { isAuthenticated } from "@/lib/auth";
 
-export default function Projecao() {
+export default async function Projecao() {
+  // o Next renderiza a página junto com o layout: sem sessão, não lê nenhum dado
+  if (!(await isAuthenticated())) return null;
   const s = getSnapshot();
   const p = s.projection;
   const next6 = p.slice(1, 7);

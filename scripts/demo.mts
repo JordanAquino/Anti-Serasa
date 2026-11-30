@@ -1,13 +1,46 @@
 /**
- * Popula o banco com ~4 meses de dados fictícios para você explorar o sistema.
- * Uso: npm run demo   (só roda se o banco estiver vazio; apague data/financas.db para recomeçar)
+ * Popula o cofre com ~4 meses de dados fictícios para você explorar o sistema.
+ * Uso: npm run demo   (pede a senha; se o cofre não existir, cria um novo com ela)
+ * Só roda com o app FECHADO e o cofre vazio.
  */
+import { existsSync } from "node:fs";
+import { createInterface } from "node:readline";
 import { all, get, run } from "../src/lib/db";
 import { addMonths, currentMonth } from "../src/lib/dates";
 import { commitImport } from "../src/lib/import/service";
+import { createVault, lockVault, unlockVault, vaultPath, VaultError } from "../src/lib/vault";
+
+try {
+  process.loadEnvFile(".env.local");
+} catch {
+  /* sem .env.local: usa o caminho padrão */
+}
+
+function askHidden(question: string): Promise<string> {
+  return new Promise((ok) => {
+    const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+    const out = rl as unknown as { _writeToOutput: (s: string) => void };
+    rl.question(question, (answer) => {
+      rl.close();
+      process.stdout.write("\n");
+      ok(answer);
+    });
+    out._writeToOutput = (s: string) => process.stdout.write(s.startsWith(question) ? question : "");
+  });
+}
+
+try {
+  const pw = await askHidden(`Senha do cofre (${vaultPath()}): `);
+  if (existsSync(vaultPath())) await unlockVault(pw);
+  else await createVault(pw, await askHidden("Confirme a senha: "));
+} catch (e) {
+  console.error(e instanceof VaultError ? e.message : e);
+  process.exit(1);
+}
 
 if (get<{ n: number }>("SELECT COUNT(*) AS n FROM tx")!.n > 0) {
-  console.error("O banco já tem lançamentos. Apague data/financas.db para gerar a demonstração do zero.");
+  console.error("O cofre já tem lançamentos. A demonstração só roda num cofre vazio.");
+  lockVault();
   process.exit(1);
 }
 
@@ -123,3 +156,4 @@ run("INSERT INTO person_payment (personId, amountCents, date, note) VALUES (?, 1
 
 const n = all("SELECT id FROM tx").length;
 console.log(`✔ Demonstração criada: ${n} lançamentos, 1 conta, 2 cartões, ${recs.length} fixos e 3 metas.`);
+lockVault(); // grava cifrado e libera a trava

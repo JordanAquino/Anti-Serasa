@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requireAuth } from "@/lib/auth";
 import { all, get, run, transaction, type TxRow } from "@/lib/db";
 import { commitImport, previewImport } from "@/lib/import/service";
 import { parseMoney } from "@/lib/money";
@@ -21,6 +22,7 @@ const cents = (f: FormData, k: string) => parseMoney(str(f, k));
 
 // ---------------- importação ----------------
 export async function previewImportAction(text: string, fileName: string, target: string, invoiceMonth: string | null) {
+  await requireAuth();
   try {
     return { ok: true as const, preview: previewImport(text, fileName, target, invoiceMonth || null) };
   } catch (e) {
@@ -37,6 +39,7 @@ export async function commitImportAction(
   skip: string[],
   personOverrides: Record<string, number | null> = {},
 ) {
+  await requireAuth();
   try {
     const r = commitImport(text, fileName, target, invoiceMonth || null, overrides, skip, personOverrides);
     // categorias escolhidas manualmente na prévia viram regras aprendidas
@@ -53,6 +56,7 @@ export async function commitImportAction(
 }
 
 export async function deleteBatchAction(id: number) {
+  await requireAuth();
   run("DELETE FROM import_batch WHERE id = ?", id);
   refresh();
 }
@@ -70,6 +74,7 @@ function learnRule(merchant: string, categoryId: number) {
 
 /** Muda a categoria; com `learn`, cria regra e aplica a todos os lançamentos do mesmo estabelecimento. */
 export async function setCategoryAction(txId: number, categoryId: number | null, learn: boolean) {
+  await requireAuth();
   const t = get<TxRow>("SELECT * FROM tx WHERE id = ?", txId);
   if (!t) return { updated: 0 };
   let updated = 0;
@@ -88,16 +93,19 @@ export async function setCategoryAction(txId: number, categoryId: number | null,
 }
 
 export async function toggleIgnoredAction(txId: number) {
+  await requireAuth();
   run("UPDATE tx SET ignored = 1 - ignored WHERE id = ?", txId);
   refresh();
 }
 
 export async function deleteTxAction(txId: number) {
+  await requireAuth();
   run("DELETE FROM tx WHERE id = ?", txId);
   refresh();
 }
 
 export async function addManualTxAction(f: FormData) {
+  await requireAuth();
   const date = parseDate(str(f, "date"));
   const value = cents(f, "amount");
   const description = str(f, "description");
@@ -123,6 +131,7 @@ export async function addManualTxAction(f: FormData) {
 
 // ---------------- contas e cartões ----------------
 export async function saveAccountAction(f: FormData) {
+  await requireAuth();
   const id = int(f, "id");
   const name = str(f, "name");
   if (!name) return;
@@ -132,11 +141,13 @@ export async function saveAccountAction(f: FormData) {
 }
 
 export async function deleteAccountAction(id: number) {
+  await requireAuth();
   run("DELETE FROM account WHERE id = ?", id);
   refresh();
 }
 
 export async function saveCardAction(f: FormData) {
+  await requireAuth();
   const id = int(f, "id");
   const name = str(f, "name");
   if (!name) return;
@@ -147,18 +158,21 @@ export async function saveCardAction(f: FormData) {
 }
 
 export async function deleteCardAction(id: number) {
+  await requireAuth();
   run("DELETE FROM card WHERE id = ?", id);
   refresh();
 }
 
 // ---------------- orçamento ----------------
 export async function setLimitAction(f: FormData) {
+  await requireAuth();
   const v = cents(f, "limit");
   run("UPDATE category SET monthlyLimitCents = ? WHERE id = ?", v && v > 0 ? Math.abs(v) : null, int(f, "categoryId"));
   refresh();
 }
 
 export async function applySuggestedLimitsAction(month: string) {
+  await requireAuth();
   const s = getSnapshot(month);
   transaction(() => {
     for (const b of s.budgets) {
@@ -169,6 +183,7 @@ export async function applySuggestedLimitsAction(month: string) {
 }
 
 export async function saveCategoryAction(f: FormData) {
+  await requireAuth();
   const name = str(f, "name");
   if (!name) return;
   const id = int(f, "id");
@@ -178,6 +193,7 @@ export async function saveCategoryAction(f: FormData) {
 }
 
 export async function addRuleAction(f: FormData) {
+  await requireAuth();
   const pattern = normalize(str(f, "pattern"));
   const categoryId = int(f, "categoryId");
   if (pattern.length < 2 || !categoryId) return;
@@ -190,11 +206,13 @@ export async function addRuleAction(f: FormData) {
 }
 
 export async function deleteRuleAction(id: number) {
+  await requireAuth();
   run("DELETE FROM category_rule WHERE id = ?", id);
   refresh();
 }
 
 export async function saveRecurringAction(f: FormData) {
+  await requireAuth();
   const description = str(f, "description");
   const value = cents(f, "amount");
   if (!description || !value) return;
@@ -208,16 +226,19 @@ export async function saveRecurringAction(f: FormData) {
 }
 
 export async function toggleRecurringAction(id: number) {
+  await requireAuth();
   run("UPDATE recurring SET active = 1 - active WHERE id = ?", id);
   refresh();
 }
 
 export async function deleteRecurringAction(id: number) {
+  await requireAuth();
   run("DELETE FROM recurring WHERE id = ?", id);
   refresh();
 }
 
 export async function saveSettingsAction(f: FormData) {
+  await requireAuth();
   const income = cents(f, "expectedIncome");
   run(
     "UPDATE settings SET savingsRatePct = ?, expectedIncomeCents = ?, ollamaUrl = ?, ollamaModel = ? WHERE id = 1",
@@ -231,6 +252,7 @@ export async function saveSettingsAction(f: FormData) {
 
 // ---------------- metas ----------------
 export async function saveGoalAction(f: FormData) {
+  await requireAuth();
   const name = str(f, "name");
   const target = cents(f, "target");
   if (!name || !target) return;
@@ -243,6 +265,7 @@ export async function saveGoalAction(f: FormData) {
 }
 
 export async function depositGoalAction(f: FormData) {
+  await requireAuth();
   const v = cents(f, "amount");
   if (!v) return;
   run("UPDATE goal SET savedCents = MAX(0, savedCents + ?) WHERE id = ?", v, int(f, "id"));
@@ -250,17 +273,20 @@ export async function depositGoalAction(f: FormData) {
 }
 
 export async function deleteGoalAction(id: number) {
+  await requireAuth();
   run("DELETE FROM goal WHERE id = ?", id);
   refresh();
 }
 
 // ---------------- assistente ----------------
 export async function getReportAction(month?: string) {
+  await requireAuth();
   const report = buildReport(getSnapshot(month || currentMonth()));
   return { report, prompt: `${CLAUDE_PROMPT}\n\n${report}` };
 }
 
 export async function askAssistantAction(question: string, useAi: boolean) {
+  await requireAuth();
   const snap = getSnapshot();
   const quick = quickAnswer(question, snap);
   if (quick && !useAi) return { source: "regras" as const, answer: quick };
@@ -279,6 +305,7 @@ export async function askAssistantAction(question: string, useAi: boolean) {
 
 // ---------------- terceiros (cartão emprestado) ----------------
 export async function savePersonAction(f: FormData) {
+  await requireAuth();
   const name = str(f, "name");
   if (!name) return;
   const phone = str(f, "phone").replace(/\D/g, "") || null;
@@ -289,6 +316,7 @@ export async function savePersonAction(f: FormData) {
 }
 
 export async function deletePersonAction(id: number) {
+  await requireAuth();
   // os lançamentos voltam a ser seus (personId = NULL via ON DELETE SET NULL)
   run("UPDATE tx SET ignored = 0 WHERE id IN (SELECT txId FROM person_payment WHERE personId = ? AND txId IS NOT NULL)", id);
   run("DELETE FROM person WHERE id = ?", id);
@@ -304,12 +332,14 @@ function assignPerson(txId: number, personId: number | null): number {
 }
 
 export async function setPersonAction(txId: number, personId: number | null) {
+  await requireAuth();
   const updated = assignPerson(txId, personId);
   refresh();
   return { updated };
 }
 
 export async function assignPersonBulkAction(f: FormData) {
+  await requireAuth();
   const ids = f.getAll("txIds").map((x) => Number(x)).filter(Boolean);
   let personId: number | null = int(f, "personId") || null;
   const newName = str(f, "newPerson");
@@ -322,6 +352,7 @@ export async function assignPersonBulkAction(f: FormData) {
 }
 
 export async function addPaymentAction(f: FormData) {
+  await requireAuth();
   const personId = int(f, "personId");
   if (!personId) return;
   const txId = int(f, "txId") || null;
@@ -342,6 +373,7 @@ export async function addPaymentAction(f: FormData) {
 }
 
 export async function deletePaymentAction(id: number) {
+  await requireAuth();
   const p = get<{ txId: number | null }>("SELECT txId FROM person_payment WHERE id = ?", id);
   if (p?.txId) run("UPDATE tx SET ignored = 0 WHERE id = ?", p.txId);
   run("DELETE FROM person_payment WHERE id = ?", id);

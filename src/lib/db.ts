@@ -1,16 +1,16 @@
 /**
- * Banco SQLite local usando o módulo nativo do Node (node:sqlite) — sem dependências nativas
- * para instalar. O arquivo fica em ./data/financas.db (configurável por DATABASE_PATH).
+ * Banco SQLite usando o módulo nativo do Node (node:sqlite) — sem dependências nativas para instalar.
+ * O banco fica só na memória e é gravado cifrado no cofre (ver vault.ts, VAULT_PATH).
+ * DATABASE_PATH=":memory:" usa um banco temporário sem cofre (testes).
  *
  * Convenções:
  *  - valores monetários SEMPRE em centavos (INTEGER); negativo = saída, positivo = entrada
  *  - datas em TEXT ISO (ao meio-dia UTC); competência em TEXT "YYYY-MM"
  *  - booleanos em INTEGER 0/1
  */
-import { mkdirSync } from "node:fs";
-import { dirname, resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { DEFAULT_CATEGORIES } from "./defaults";
+import { vaultDb } from "./vault";
 
 const MIGRATIONS: string[] = [
   `
@@ -153,15 +153,18 @@ function seedDefaults(db: DatabaseSync) {
 
 const g = globalThis as unknown as { __financasDb?: DatabaseSync };
 
-export function getDb(): DatabaseSync {
-  if (g.__financasDb) return g.__financasDb;
-  const env = process.env.DATABASE_PATH || "./data/financas.db";
-  const file = env === ":memory:" ? env : resolve(env);
-  if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
-  const db = new DatabaseSync(file);
-  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
+/** Ativa chaves estrangeiras, aplica migrações e categorias padrão. */
+export function setupDb(db: DatabaseSync) {
+  db.exec("PRAGMA foreign_keys = ON;");
   migrate(db);
   seedDefaults(db);
+}
+
+export function getDb(): DatabaseSync {
+  if (process.env.DATABASE_PATH !== ":memory:") return vaultDb();
+  if (g.__financasDb) return g.__financasDb;
+  const db = new DatabaseSync(":memory:");
+  setupDb(db);
   g.__financasDb = db;
   return db;
 }

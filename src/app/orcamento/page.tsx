@@ -7,11 +7,14 @@ import { getSettings, getSnapshot } from "@/lib/data";
 import { all, type CategoryRow, type RecurringRow } from "@/lib/db";
 import { currentMonth } from "@/lib/dates";
 import { fmt, fmtAbs } from "@/lib/money";
+import { isAuthenticated } from "@/lib/auth";
 
 const KIND_LABEL: Record<string, string> = { ESSENCIAL: "Essencial", ESTILO_VIDA: "Estilo de vida", INVESTIMENTO: "Investimento", RECEITA: "Receita", TRANSFERENCIA: "Transferência (fora dos totais)" };
 const brInput = (c: number | null) => (c ? (Math.abs(c) / 100).toFixed(2).replace(".", ",") : "");
 
 export default async function Orcamento({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
+  // o Next renderiza a página junto com o layout: sem sessão, não lê nenhum dado
+  if (!(await isAuthenticated())) return null;
   const { mes } = await searchParams;
   const month = mes && /^\d{4}-\d{2}$/.test(mes) ? mes : currentMonth();
   const s = getSnapshot(month);
